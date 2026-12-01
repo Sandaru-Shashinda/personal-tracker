@@ -136,7 +136,7 @@ export async function saveAccount(id: string | null, input: z.input<typeof accou
       .where(and(eq(expenses.userId, user.id), eq(expenses.accountId, id))),
     db
       .select({
-        n: sql<number>`coalesce(sum(case when (${debts.direction} = 'borrowed') = (${debtEntries.kind} = 'add') then ${debtEntries.amount} else -${debtEntries.amount} end), 0)`.mapWith(
+        n: sql<number>`coalesce(sum(case when (${debts.direction} = 'borrowed') = (${debtEntries.kind} = 'add') then ${debtEntries.amount} else -${debtEntries.amount} end - ${debtEntries.fee}), 0)`.mapWith(
           Number,
         ),
       })
@@ -213,7 +213,16 @@ const entryInput = z.object({
   date: dateSchema,
   /** null = no cash moved through a tracked account (e.g. a debt that already existed). */
   accountId: z.uuid().nullable(),
+  /** Bank fee charged on top; deducted from the account. Ignored when no account is linked. */
+  fee: z.number().min(0, "Fee can't be negative").max(1_000_000_000_000).default(0),
   note: noteSchema,
+});
+
+/** Round money fields; a fee only means something when cash moved through an account. */
+const cleanEntry = <T extends { amount: number; fee: number; accountId: string | null }>(e: T): T => ({
+  ...e,
+  amount: round2(e.amount),
+  fee: e.accountId ? round2(e.fee) : 0,
 });
 
 const debtInput = z.object({
@@ -245,7 +254,7 @@ export async function saveDebt(
   const debtId = crypto.randomUUID();
   await db.batch([
     db.insert(debts).values({ id: debtId, userId: user.id, ...parsed.data }),
-    db.insert(debtEntries).values({ ...entry.data, amount: round2(entry.data.amount), debtId, userId: user.id }),
+    db.insert(debtEntries).values({ ...cleanEntry(entry.data), debtId, userId: user.id }),
   ]);
   refresh();
   return { ok: true };
@@ -262,7 +271,7 @@ export async function saveDebtEntry(id: string | null, debtId: string, input: z.
   const user = await requireUser();
   const parsed = entryInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
-  const v = { ...parsed.data, amount: round2(parsed.data.amount) };
+  const v = cleanEntry(parsed.data);
   const refError = await checkRefs(user.id, [v.accountId], debtId);
   if (refError) return { ok: false, error: refError };
   if (id) {

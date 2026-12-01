@@ -354,6 +354,8 @@ export const debtEntries = pgTable(
     amount: money("amount").notNull(),
     date: date("date").notNull(),
     accountId: uuid("account_id").references(() => moneyAccounts.id, { onDelete: "set null" }),
+    /** Bank/transfer charge paid on top. Always leaves the linked account; doesn't change the debt. */
+    fee: money("fee").notNull().default(0),
     note: text("note"),
     createdAt: createdAt(),
   },
@@ -431,6 +433,44 @@ export const reminders = pgTable(
   (t) => [index("reminders_user_idx").on(t.userId)],
 );
 
+// --- Google Calendar sync ----------------------------------------------------------------------
+/**
+ * A user's connected Google account. Tasks and reminders are mirrored into a dedicated calendar
+ * (`calendarId`) the app creates, and edits made there in Google are pulled back. Tokens are
+ * encrypted at rest (lib/google/crypto).
+ */
+export const googleAccounts = pgTable("google_accounts", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  email: text("email").notNull(),
+  refreshToken: text("refresh_token").notNull(),
+  accessToken: text("access_token"),
+  accessTokenExpiresAt: timestamp("access_token_expires_at", { withTimezone: true }),
+  /** The app's own calendar in the user's Google account. */
+  calendarId: text("calendar_id"),
+  /** Incremental sync token for pulling changes from `calendarId`. */
+  syncToken: text("sync_token"),
+  /** Other Google calendars the user chose not to show in the app's calendar view. */
+  hiddenCalendars: text("hidden_calendars").array().notNull().default(sql`'{}'::text[]`),
+  lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
+  lastError: text("last_error"),
+  createdAt: createdAt(),
+});
+
+/** One row per Google event the app wrote: what it last sent (hash) and the etag Google returned. */
+export const googleSyncItems = pgTable(
+  "google_sync_items",
+  {
+    userId: userRef(),
+    eventId: text("event_id").notNull(),
+    hash: text("hash").notNull(),
+    etag: text("etag"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("google_sync_items_uq").on(t.userId, t.eventId)],
+);
+
 export const usersRelations = relations(users, ({ many }) => ({
   habits: many(habits),
   tasks: many(tasks),
@@ -467,3 +507,4 @@ export type DebtEntry = typeof debtEntries.$inferSelect;
 export type Goal = typeof goals.$inferSelect;
 export type GoalMilestone = typeof goalMilestones.$inferSelect;
 export type Reminder = typeof reminders.$inferSelect;
+export type GoogleAccount = typeof googleAccounts.$inferSelect;

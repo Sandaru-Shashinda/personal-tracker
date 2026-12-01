@@ -31,6 +31,26 @@ export function timeInTz(timezone: string, now: Date = new Date()): string {
   }
 }
 
+/** The wall-clock day and "HH:MM" time of an instant in a timezone. */
+export function localParts(instant: Date, timezone: string): { day: string; time: string } {
+  return { day: todayInTz(timezone, instant), time: timeInTz(timezone, instant) };
+}
+
+/** The instant at which the wall clock in `timezone` reads `day time` ("YYYY-MM-DD", "HH:MM"). */
+export function zonedTimeToUtc(day: string, time: string, timezone: string): Date {
+  const [h, m] = time.split(":").map(Number);
+  const wall = parseDay(day).getTime() + (h * 60 + m) * 60_000;
+  const asWall = (t: number) => {
+    const p = localParts(new Date(t), timezone);
+    const [ph, pm] = p.time.split(":").map(Number);
+    return parseDay(p.day).getTime() + (ph * 60 + pm) * 60_000;
+  };
+  // Start from the wall time read as UTC and correct by the zone's offset (twice, for DST edges).
+  let t = wall;
+  for (let i = 0; i < 2; i++) t = wall - (asWall(t) - t);
+  return new Date(t);
+}
+
 export function parseDay(day: string): Date {
   const [y, m, d] = day.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d));

@@ -147,8 +147,8 @@ export function BalancesView({
         date: e.date,
         createdAt: new Date(e.createdAt).getTime(),
         title: `${e.kind === "add" ? (lent ? "Lent to" : "Borrowed from") : lent ? "Paid back by" : "Paid back to"} ${d.person}`,
-        sub: lent ? "Lending" : "Borrowing",
-        amount: debtCashFlow(d.direction, e.kind, e.amount),
+        sub: (lent ? "Lending" : "Borrowing") + (e.fee > 0 ? ` · incl. ${money(e.fee)} bank fee` : ""),
+        amount: round2(debtCashFlow(d.direction, e.kind, e.amount) - e.fee),
         open: () => setDialog({ t: "entry", debtId: d.id, entry: e, kind: e.kind as "add" | "repay", back }),
       });
     }
@@ -758,6 +758,7 @@ function DebtDetail({
                   </span>
                   <span className="block truncate text-xs text-text-3">
                     {relativeDayLabel(e.date, today)} · {accountName(e.accountId)}
+                    {e.fee > 0 ? ` · ${money(e.fee)} bank fee` : ""}
                   </span>
                 </span>
                 <span className={cn("tabular text-sm font-semibold", e.kind === "repay" && "text-text-3")}>
@@ -808,6 +809,31 @@ export function AccountSelect({
           </option>
         ))}
     </Select>
+  );
+}
+
+/** Bank/transfer fee paid on top of the amount. Defaults to 0; always comes out of the picked account. */
+function FeeInput({ value, onChange, amount, currency }: { value: string; onChange: (v: string) => void; amount: string; currency: string }) {
+  const fee = Number(value) || 0;
+  return (
+    <label className="block">
+      <Label hint="deducted from the account">Bank fee ({currency})</Label>
+      <Input
+        type="number"
+        inputMode="decimal"
+        min="0"
+        step="0.01"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onFocus={(e) => e.target.select()}
+        placeholder="0.00"
+      />
+      {fee > 0 && Number(amount) > 0 && (
+        <span className="mt-1 block text-xs text-text-3">
+          {formatMoney(fee, currency)} fee is taken from the account on top of the amount. It doesn&apos;t change what&apos;s owed.
+        </span>
+      )}
+    </label>
   );
 }
 
@@ -1050,6 +1076,7 @@ function DebtForm({
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState(today);
   const [accountId, setAccountId] = useState(initialAccountId ?? "");
+  const [fee, setFee] = useState("0");
   const [dueDate, setDueDate] = useState(debt?.dueDate ?? "");
   const [note, setNote] = useState(debt?.note ?? "");
   const [error, setError] = useState<string | null>(null);
@@ -1068,7 +1095,13 @@ function DebtForm({
           const details = { person, direction, note: note || null, dueDate: dueDate || null };
           const res = debt
             ? await saveDebt(debt.id, details)
-            : await saveDebt(null, details, { amount: Number(amount), date, accountId: accountId || null, note: null });
+            : await saveDebt(null, details, {
+                amount: Number(amount),
+                date,
+                accountId: accountId || null,
+                fee: accountId ? Number(fee) || 0 : 0,
+                note: null,
+              });
           if (!res.ok) return setError(res.error);
           toast(debt ? "Details updated" : lent ? `Added: ${person} owes you` : `Added: you owe ${person}`);
           onDone();
@@ -1151,6 +1184,7 @@ function DebtForm({
                 : "The amount is added to this account now."
               : "Use this for a balance that already existed. No account balance changes."}
           </p>
+          {accountId && <FeeInput value={fee} onChange={setFee} amount={amount} currency={currency} />}
         </>
       )}
       <div className="grid gap-4 sm:grid-cols-2">
@@ -1205,6 +1239,7 @@ function EntryForm({
   const [amount, setAmount] = useState(entry ? String(entry.amount) : "");
   const [date, setDate] = useState(entry?.date ?? today);
   const [accountId, setAccountId] = useState(entry ? (entry.accountId ?? "") : (defaultAccountId ?? ""));
+  const [fee, setFee] = useState(entry ? String(entry.fee) : "0");
   const [note, setNote] = useState(entry?.note ?? "");
   const [error, setError] = useState<string | null>(null);
   const lent = debt.direction === "lent";
@@ -1220,7 +1255,14 @@ function EntryForm({
         const n = Number(amount);
         if (kind === "repay" && n > base + 0.005) return setError(`That's more than the ${formatMoney(base, currency)} outstanding.`);
         start(async () => {
-          const res = await saveDebtEntry(entry?.id ?? null, debt.id, { kind, amount: n, date, accountId: accountId || null, note: note || null });
+          const res = await saveDebtEntry(entry?.id ?? null, debt.id, {
+            kind,
+            amount: n,
+            date,
+            accountId: accountId || null,
+            fee: accountId ? Number(fee) || 0 : 0,
+            note: note || null,
+          });
           if (!res.ok) return setError(res.error);
           toast(entry ? "Entry updated" : kind === "repay" ? (isZero(base - n) ? "Fully paid back" : "Repayment recorded") : "Added");
           onDone();
@@ -1277,6 +1319,7 @@ function EntryForm({
           <AccountSelect accounts={accounts} value={accountId} onChange={setAccountId} />
         </label>
       </div>
+      {accountId && <FeeInput value={fee} onChange={setFee} amount={amount} currency={currency} />}
       <label className="block">
         <Label hint="optional">Note</Label>
         <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. First instalment" maxLength={300} />

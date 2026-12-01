@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "../auth";
 import { db, tasks } from "../db";
+import { queueGoogleSync } from "../google/sync";
 
 const taskInput = z.object({
   title: z.string().trim().min(1, "Title is required").max(200),
@@ -24,8 +25,9 @@ const taskInput = z.object({
 export type TaskInput = z.input<typeof taskInput>;
 type Result = { ok: true; id: string } | { ok: false; error: string };
 
-function refresh() {
+function refresh(userId: string) {
   revalidatePath("/", "layout");
+  queueGoogleSync(userId);
 }
 
 export async function createTask(input: TaskInput): Promise<Result> {
@@ -45,7 +47,7 @@ export async function createTask(input: TaskInput): Promise<Result> {
     .insert(tasks)
     .values({ ...v, userId: user.id, reminderAt: v.reminderAt ? new Date(v.reminderAt) : null })
     .returning({ id: tasks.id });
-  refresh();
+  refresh(user.id);
   return { ok: true, id: row.id };
 }
 
@@ -64,7 +66,7 @@ export async function updateTask(id: string, input: TaskInput): Promise<Result> 
       reminderSent: false,
     })
     .where(and(eq(tasks.id, id), eq(tasks.userId, user.id)));
-  refresh();
+  refresh(user.id);
   return { ok: true, id };
 }
 
@@ -74,7 +76,7 @@ export async function toggleTask(id: string, done: boolean) {
     .update(tasks)
     .set({ completedAt: done ? new Date() : null })
     .where(and(eq(tasks.id, id), eq(tasks.userId, user.id)));
-  refresh();
+  refresh(user.id);
 }
 
 export async function deleteTask(id: string) {
@@ -83,11 +85,11 @@ export async function deleteTask(id: string) {
   await db
     .delete(tasks)
     .where(and(eq(tasks.userId, user.id), or(eq(tasks.id, id), eq(tasks.parentId, id))));
-  refresh();
+  refresh(user.id);
 }
 
 export async function clearCompletedTasks() {
   const user = await requireUser();
   await db.delete(tasks).where(and(eq(tasks.userId, user.id), isNotNull(tasks.completedAt)));
-  refresh();
+  refresh(user.id);
 }

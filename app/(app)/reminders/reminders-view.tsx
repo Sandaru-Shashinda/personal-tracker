@@ -408,13 +408,14 @@ const PLACEHOLDER: Record<Kind, string> = {
   other: "What should we remind you about?",
 };
 
-function ReminderForm({
+export function ReminderForm({
   reminder,
   defaults,
   onDone,
 }: {
   reminder?: Reminder;
-  defaults: { date: string; kind?: Kind };
+  /** `time` starts a new reminder as a timed one. */
+  defaults: { date: string; kind?: Kind; time?: string };
   onDone: () => void;
 }) {
   const toast = useToast();
@@ -425,8 +426,8 @@ function ReminderForm({
   const [kind, setKind] = useState<Kind>(initialKind);
   const [title, setTitle] = useState(reminder?.title ?? "");
   const [date, setDate] = useState(reminder?.date ?? defaults.date);
-  const [allDay, setAllDay] = useState(reminder ? !reminder.time : d0.allDay);
-  const [time, setTime] = useState(reminder?.time ?? "09:00");
+  const [allDay, setAllDay] = useState(reminder ? !reminder.time : defaults.time ? false : d0.allDay);
+  const [time, setTime] = useState(reminder?.time ?? defaults.time ?? "09:00");
   const [repeat, setRepeat] = useState<Repeat>((reminder?.repeat as Repeat) ?? d0.repeat);
   const [alert, setAlert] = useState<number | null>(reminder ? reminder.alertMinutes : d0.alert);
   const [location, setLocation] = useState(reminder?.location ?? "");

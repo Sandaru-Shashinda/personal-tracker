@@ -77,7 +77,7 @@ type Flowish = { accountId: string | null; amount: number };
 /** Net change per account from its linked transactions, debt entries and transfers. */
 export function accountFlows(input: {
   expenses: (Flowish & { kind: string })[];
-  debtEntries: (Flowish & { debtId: string; kind: string })[];
+  debtEntries: (Flowish & { debtId: string; kind: string; fee: number })[];
   debts: { id: string; direction: string }[];
   transfers: { fromAccountId: string | null; toAccountId: string | null; amount: number }[];
 }) {
@@ -85,7 +85,7 @@ export function accountFlows(input: {
   const add = (id: string | null, n: number) => id && flow.set(id, (flow.get(id) ?? 0) + n);
   for (const e of input.expenses) add(e.accountId, e.kind === "income" ? e.amount : -e.amount);
   const dir = new Map(input.debts.map((d) => [d.id, d.direction]));
-  for (const e of input.debtEntries) add(e.accountId, debtCashFlow(dir.get(e.debtId) ?? "lent", e.kind, e.amount));
+  for (const e of input.debtEntries) add(e.accountId, debtCashFlow(dir.get(e.debtId) ?? "lent", e.kind, e.amount) - e.fee);
   for (const t of input.transfers) {
     add(t.fromAccountId, -t.amount);
     add(t.toAccountId, t.amount);

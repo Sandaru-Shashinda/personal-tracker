@@ -20,10 +20,23 @@ import {
 } from "@/lib/actions/settings";
 import { useDeviceTimezone, useTimezoneList } from "@/lib/client-env";
 import type { Category } from "@/lib/db/schema";
+import { GoogleCalendarCard, type GoogleStatus } from "../calendar/google-panel";
 
 type UserInfo = { name: string; email: string; timezone: string; weekStartsOn: number };
 
-export function SettingsView({ user, categories, vapidKey }: { user: UserInfo; categories: Category[]; vapidKey: string | null }) {
+export function SettingsView({
+  user,
+  categories,
+  vapidKey,
+  google,
+  googleConfigured,
+}: {
+  user: UserInfo;
+  categories: Category[];
+  vapidKey: string | null;
+  google: GoogleStatus;
+  googleConfigured: boolean;
+}) {
   return (
     <div className="max-w-3xl space-y-6">
       <PageHeader title="Settings" sub={user.email} />
@@ -34,6 +47,7 @@ export function SettingsView({ user, categories, vapidKey }: { user: UserInfo; c
       </Card>
       <Categories categories={categories} />
       <Notifications vapidKey={vapidKey} />
+      <GoogleCalendarCard status={google} configured={googleConfigured} />
       <Export />
       <Password />
       <Danger />

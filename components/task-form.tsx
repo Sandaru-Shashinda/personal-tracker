@@ -28,7 +28,8 @@ export function TaskForm({
 }: {
   task?: Task;
   categories: Category[];
-  defaults?: { dueDate?: string | null; parentId?: string | null };
+  /** `reminderAt` is a datetime-local value ("YYYY-MM-DDTHH:MM"). */
+  defaults?: { dueDate?: string | null; parentId?: string | null; reminderAt?: string };
   onDone: () => void;
 }) {
   const toast = useToast();
@@ -40,7 +41,7 @@ export function TaskForm({
   const [dueDate, setDueDate] = useState(task?.dueDate ?? defaults?.dueDate ?? "");
   const [categoryId, setCategoryId] = useState(task?.categoryId ?? "");
   const [tags, setTags] = useState<string[]>(task?.tags ?? []);
-  const [reminder, setReminder] = useState(toLocalInput(task?.reminderAt ?? null));
+  const [reminder, setReminder] = useState(task ? toLocalInput(task.reminderAt) : (defaults?.reminderAt ?? ""));
 
   function submit(e: React.FormEvent) {
     e.preventDefault();

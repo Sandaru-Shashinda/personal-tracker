@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "../auth";
 import { db, reminders } from "../db";
+import { queueGoogleSync } from "../google/sync";
 import { KINDS, REPEATS } from "../reminder-schedule";
 
 const reminderInput = z.object({
@@ -24,9 +25,11 @@ const reminderInput = z.object({
 export type ReminderInput = z.input<typeof reminderInput>;
 type Result = { ok: true } | { ok: false; error: string };
 
-function revalidate() {
+function revalidate(userId: string) {
   revalidatePath("/reminders");
   revalidatePath("/today");
+  revalidatePath("/calendar");
+  queueGoogleSync(userId);
 }
 
 export async function saveReminder(id: string | null, input: ReminderInput): Promise<Result> {
@@ -48,12 +51,12 @@ export async function saveReminder(id: string | null, input: ReminderInput): Pro
   } else {
     await db.insert(reminders).values({ ...v, userId: user.id });
   }
-  revalidate();
+  revalidate(user.id);
   return { ok: true };
 }
 
 export async function deleteReminder(id: string) {
   const user = await requireUser();
   await db.delete(reminders).where(and(eq(reminders.id, id), eq(reminders.userId, user.id)));
-  revalidate();
+  revalidate(user.id);
 }

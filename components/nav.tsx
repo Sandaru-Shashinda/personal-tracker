@@ -11,7 +11,7 @@ import { ThemeSelect, ThemeToggle } from "./theme-toggle";
 type NavLink = Section;
 
 const GROUPS: { title?: string; links: NavLink[] }[] = [
-  { links: [L.today, L.dashboard] },
+  { links: [L.today, L.calendar, L.dashboard] },
   { title: "Track", links: [L.habits, L.tasks, L.reminders, L.goals, L.gym] },
   { title: "Life", links: [L.journal, L.notes, L.todo, L.expenses, L.personal] },
 ];

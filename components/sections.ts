@@ -2,6 +2,7 @@ import {
   BellRing,
   BookHeart,
   CalendarCheck,
+  CalendarDays,
   Dumbbell,
   Flag,
   LayoutDashboard,
@@ -20,6 +21,7 @@ export type Section = { href: string; label: string; icon: LucideIcon; color: st
 /** Every area of the app, with the colour that identifies it in the nav and page headers. */
 export const SECTIONS = {
   today: { href: "/today", label: "Today", icon: CalendarCheck, color: "#f59e0b" },
+  calendar: { href: "/calendar", label: "Calendar", icon: CalendarDays, color: "#d946ef" },
   dashboard: { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, color: "#6366f1" },
   habits: { href: "/habits", label: "Habits", icon: Repeat, color: "#10b981" },
   tasks: { href: "/tasks", label: "Tasks", icon: ListTodo, color: "#3b82f6" },
